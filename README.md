@@ -21,3 +21,11 @@ Las porciones se estiman. Por ejemplo, huevo cocido 50 g, banana 120 g, tostada 
 ## Batidos y etiquetas
 
 Podés escribir «Hoy tomé un scoop de proteína con 200 ml de leche de 52 g de proteína por litro». Mesa calcula la parte de la leche (10,4 g), pregunta por la comida y solicita la proteína por scoop. Podés indicar ese valor en el mensaje o reutilizar el último valor desde el chat. Se puede cambiar en Ajustes. Un scoop es una porción de polvo. Los gramos de proteína son los que declara el envase para esa cantidad. No se deducen las calorías ni otros nutrientes de la proteína sola. No requiere un servicio de IA externo.
+
+## IA gratuita opcional
+
+El chat interpreta primero los alimentos conocidos y cantidades por unidad de forma local. Para ampliar la interpretación, abrí «Conectar IA gratis» en el chat y autorizá OpenRouter en la misma pestaña. Solo los mensajes nuevos que requieren ayuda se envían a OpenRouter y al proveedor elegido por el enrutador gratuito. Evitá incluir datos sensibles. La autorización usa PKCE. La clave permanece en memoria hasta desconectar o recargar y se puede revocar en OpenRouter.
+
+El único modelo solicitado es openrouter/free. El límite diario y la disponibilidad dependen del servicio. Al fallar, Mesa continúa localmente. El modelo interpreta los alimentos y cantidades, el catálogo de Mesa calcula los nutrientes. Revisá el registro y deshacelo si la interpretación es incorrecta.
+
+Para probar el chat instalá jsdom en el entorno de pruebas y ejecutá node test-chat.cjs, node test-shake.cjs y node test-router.cjs. Este último simula las respuestas externas.
