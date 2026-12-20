@@ -9,3 +9,11 @@ La búsqueda incluye 8.422 fichas de USDA National Nutrient Database adaptadas d
 La cámara usa CLIP mediante Transformers.js. Descarga el modelo de Hugging Face y código de jsDelivr. Requiere conexión, espacio y memoria. La clasificación local solo propone opciones. Confirmá preparación y peso, especialmente si hay líquido, salsas o almíbar. La búsqueda manual funciona mientras carga.
 
 Para desarrollar, instalá las dependencias con pnpm install, ejecutá node test.mjs y pnpm run build. Publicá también el archivo mesa.js generado.
+
+## Chat de Mesa
+
+Abrí «Contale a Mesa qué comiste». Escribí una comida por mensaje, por ejemplo «Ayer a las 17:30 merendé 150 g de duraznos en almíbar y una banana». Sin fecha se usa hoy. Podés indicar día/mes/año y hora de 24 horas. Se guarda la hora si se informó. Los mensajes del chat no se conservan. Los alimentos se registran en el diario y se pueden editar. Deshacer revierte el último mensaje guardado en esta sesión si sus registros siguen intactos.
+
+Los nombres habituales, unidades y cantidades se resuelven mediante reglas locales. Con alimentos no reconocidos, «Buscar con IA local» descarga el modelo multilingüe Xenova/paraphrase-multilingual-MiniLM-L12-v2 y compara el texto con alimentos frecuentes y recetas. La primera descarga puede ser grande. La IA solo propone coincidencias que elegís vos. Los cálculos siempre provienen del catálogo o las etiquetas. No es un chat de propósito general.
+
+Las porciones se estiman. Por ejemplo, huevo cocido 50 g, banana 120 g, tostada integral 30 g. Se asume arroz cocido, pollo cocido y almíbar liviano salvo que especifiques otra variante. Usá una balanza o la etiqueta para mayor precisión. Verificá la respuesta del chat y corregí desde el diario si hace falta.

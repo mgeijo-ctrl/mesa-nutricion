@@ -1,7 +1,7 @@
 import {db,lookupFood} from './catalog.js'
-import {NotebookText,ChartColumn,ChefHat,SlidersHorizontal,Plus,Camera,ScanBarcode,ChevronLeft,ChevronRight,X,Pencil,Flame,Search,createElement} from 'lucide'
+import {MessageCircle,NotebookText,ChartColumn,ChefHat,SlidersHorizontal,Plus,Camera,ScanBarcode,ChevronLeft,ChevronRight,X,Pencil,Flame,Search,createElement} from 'lucide'
 import {BrowserMultiFormatReader,DecodeHintType,BarcodeFormat} from '@zxing/library'
-const $=s=>document.getElementById(s),ic=(i,n=21)=>createElement([NotebookText,ChefHat,ChartColumn,SlidersHorizontal,Plus,Camera,ScanBarcode,ChevronLeft,ChevronRight,X,Pencil,Flame,Search][i],{width:n,height:n,'stroke-width':1.9}).outerHTML
+const $=s=>document.getElementById(s),ic=(i,n=21)=>createElement([NotebookText,ChefHat,ChartColumn,SlidersHorizontal,Plus,Camera,ScanBarcode,ChevronLeft,ChevronRight,X,Pencil,Flame,Search,MessageCircle][i],{width:n,height:n,'stroke-width':1.9}).outerHTML
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'), num=n=>n==null?'—':Number(n.toFixed(1)).toLocaleString('es-AR'), D=s=>new Date(s+'T12:00:00'),iso=t=>[t.getFullYear(),String(t.getMonth()+1).padStart(2,'0'),String(t.getDate()).padStart(2,'0')].join('-'),today=()=>iso(new Date()),move=(s,n)=>{let t=D(s);t.setDate(t.getDate()+n);return iso(t)},fmt=(s,o={day:'numeric',month:'short'})=>D(s).toLocaleDateString('es-AR',o),cap=s=>s[0].toUpperCase()+s.slice(1)
 const meals=['Desayuno','Almuerzo','Merienda','Cena'],labels=['Energía','Proteínas','Carbohidratos','Grasas','Fibra','Azúcares','Sodio'],unit=['kcal','g','g','g','g','g','mg'],week=['L','M','M','J','V','S','D'],colors=['','#cbef90','#ffac77','#b7b3ff'],avg=(a,n)=>a.map(x=>x==null?null:x/n),scale=(a,n)=>a.map(x=>x==null?null:x*n),sum=arr=>labels.map((_,i)=>arr.length&&arr.every(a=>a[i]==null)?null:arr.reduce((s,a)=>s+(a[i]??0),0)),total=rows=>sum(rows.map(x=>scale(x.v,x.q/100)))
 let day=today(),month='',tab=0,m=0,rows=[],goals=[0,135,0,0,0,0,0],pending=false,timeout,req=0,active,source,choices=[],filter=-1
@@ -130,8 +130,8 @@ let a=on(day),v=total(a),p=goals[1],w=move(day,-wd(day)),h=new Date().getHours()
 return `<div class=row><h1>${day===today()?'Hoy':cap(fmt(day,{weekday:'long'}))}</h1><div class=date><button aria-label="Semana anterior" onclick="go(move(day,-7))">${ic(7)}</button><button onclick="pick()">${fmt(day,{day:'numeric',month:'short',year:'numeric'})}</button><button aria-label="Semana siguiente" onclick="go(move(day,7))">${ic(8)}</button></div></div>
 <div class=week>${week.map((l,i)=>{let s=move(w,i);return `<button class="${s===day?'on':''} ${on(s).length?'logged':''}" onclick="go('${s}')"><small>${l}</small>${D(s).getDate()}<i></i></button>`}).join('')}</div>
 <div class=cols><div class=left><section class=hero><div class=row><div class=ring style="background:conic-gradient(#cbef90 ${Math.min(100,100*v[1]/p)}%,#365d50 0)"><div><small>Proteína</small><b class=big>${num(v[1])}</b><small>de ${p} g</small></div></div><div><small>${ic(11,17)} Energía</small><div class=big>${v[0]==null?'—':Math.round(v[0])}</div><small>kcal ${goals[0]?'de '+goals[0]:''}</small><button style="margin-top:10px;background:#ffffff18;color:white;font-size:14px" onclick="dayDetail()">Ver nutrientes</button></div></div><div class=grid>${[2,3,4].map(i=>`<div><small><i class=dot style="background:${colors[i-1]}"></i>${labels[i]}</small><strong>${num(v[i])} g</strong></div>`).join('')}</div>${partial(a)}</section>
-<div class=tools><button onclick="search()">${ic(4,24)}Agregar</button><button onclick="photo()">${ic(5,24)}Foto del plato</button><button onclick="scan()">${ic(6,24)}Escanear</button></div>
-<div class=suggest><h3 class=space>Receta del día</h3>${tile(recipes[m*3+D(day).getDate()%3])}</div></div><section><div class=row><h2>Mis comidas</h2><small>${new Set(a.map(x=>x.m)).size} de 4</small></div>${meals.map((l,i)=>{let sub=a.filter(x=>x.m===i),z=total(sub);return `<article class=meal><div class=row>${art(i,54)}<div><h3>${l}</h3><small>${sub.length?num(z[0])+' kcal · '+num(z[1])+' g prot.':'Sin registrar'}</small></div><button class=plus aria-label="Agregar a ${l}" onclick="search(${i})">${ic(4)}</button></div>${sub.map(x=>`<button class=entry onclick="edit('${x.id}')"><span>${esc(x.name)}<small>${num(x.q)} ${esc(x.u)} · ${num(x.v[1]*x.q/100)} g prot.</small></span>${ic(10,17)}</button>`).join('')}</article>`}).join('')}</section></div>`}
+<button class="wide lime chatbtn" onclick="openChat()">${ic(13,23)} Contale a Mesa qué comiste</button><div class=tools><button onclick="search()">${ic(4,24)}Agregar</button><button onclick="photo()">${ic(5,24)}Foto del plato</button><button onclick="scan()">${ic(6,24)}Escanear</button></div>
+<div class=suggest><h3 class=space>Receta del día</h3>${tile(recipes[m*3+D(day).getDate()%3])}</div></div><section><div class=row><h2>Mis comidas</h2><small>${new Set(a.map(x=>x.m)).size} de 4</small></div>${meals.map((l,i)=>{let sub=a.filter(x=>x.m===i),z=total(sub);return `<article class=meal><div class=row>${art(i,54)}<div><h3>${l}</h3><small>${sub.length?num(z[0])+' kcal · '+num(z[1])+' g prot.':'Sin registrar'}</small></div><button class=plus aria-label="Agregar a ${l}" onclick="search(${i})">${ic(4)}</button></div>${sub.map(x=>`<button class=entry onclick="edit('${x.id}')"><span>${esc(x.name)}<small>${/^\d\d:\d\d$/.test(x.time)?esc(x.time)+" · ":""}${num(x.q)} ${esc(x.u)} · ${num(x.v[1]*x.q/100)} g prot.</small></span>${ic(10,17)}</button>`).join('')}</article>`}).join('')}</section></div>`}
 function partial(a){return a.some(x=>x.v.includes(null))?'<p>Totales parciales. Faltan datos de algún alimento.</p>':''}
 function dayDetail(){let a=on(day);popup('Nutrientes del día',details(total(a))+partial(a)+'<small>Las barras muestran el avance hacia tus metas. Los valores sin información se indican con —.</small>')}
 function pick(){popup('Elegí un día',`<input type=date value="${day}" onchange="if(this.value){go(this.value);d.close()}"><button class="wide lime" onclick="go(today());d.close()">Volver a hoy</button>`)}
@@ -157,7 +157,7 @@ const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
 function findFood(s){
 let used=new Set()
 choices=lookupFood([...all().filter(x=>x.day!=="prefs").reverse(),...foods,...(s.trim()?db:[])],s).filter(x=>{if(used.has(x.name))return false;used.add(x.name);return true})
-$('results').innerHTML=choices.slice(0,70).map((x,i)=>`<button class=list onclick="choose(${i})"><span>${esc(x.name)}<small>${num(x.v[0]*x.q/100)} kcal · ${num(x.v[1]*x.q/100)} g prot. por ${num(x.q)} ${esc(x.u)}</small></span>${ic(4)}</button>`).join('')||'<button onclick="manual()">Cargar un alimento nuevo</button>'}
+$('results').innerHTML=choices.slice(0,70).map((x,i)=>`<button class=list onclick="choose(${i})"><span>${esc(x.name)}<small>${/^\d\d:\d\d$/.test(x.time)?esc(x.time)+" · ":""}${num(x.v[0]*x.q/100)} kcal · ${num(x.v[1]*x.q/100)} g prot. por ${num(x.q)} ${esc(x.u)}</small></span>${ic(4)}</button>`).join('')||'<button onclick="manual()">Cargar un alimento nuevo</button>'}
 function choose(i){let {name,v,u,q,src,code}=choices[i];edit({name,v,u,q,src,code})}
 function edit(x){
 if(typeof x==='string')x=rows.find(r=>r.id===x)
@@ -263,4 +263,143 @@ Object.assign(window,{go,move,today,settings,search,edit,manual,scan,photo,analy
 for(let [k,get] of Object.entries({day:()=>day,tab:()=>tab}))Object.defineProperty(window,k,{get})
 $('d').addEventListener('close',()=>{pic=null;$('d').innerHTML=''})
 go()
+
+
+// Chat: quantities and nutrition are resolved separately from language matching.
+let draftChat,choiceChat=[],lastBatch=[],chatModel
+const chatClean=t=>norm(t).replace(/\b(?:de la|esta|este|unas|unos|aproximadamente|aprox|tambien|junto|comida|momento)\b/g,' ').replace(/[.,!?¡¿:;]/g,' ').replace(/\b(de|el|la|al|las|los|en|del|con|para|por|mi|yo|me|comi|tome|consumi|fueron|eran|unidades|unidad|unos|unas|tipo|hoy|a)\b/g,' ').trim().split(/\s+/).map(x=>x.length>3?x.replace(/s$/,''):x).join(' ').trim()
+const aliases={
+'huevo':0,'huevo duro':0,'huevo hervido':0,'avena':1,'yogur griego':2,'yogurt griego':2,'pasta mani':5,'tostada integral':6,'tostada':6,'pan':6,'pollo':9,'pechuga':9,'pechuga pollo':9,'pollo plancha':9,'pollo horno':9,'arroz':10,'arroz blanco':10,'arroz cocido':10,'brocoli':11,'aceite':12,'atun':13,'lenteja':14,'carne':15,'bife':15,'papa':16,'leche':17,'leche descremada':17,'fideo':21,'pasta':21,'salmon':22,'garbanzo':24,'cafe':27,'cafe solo':27,'jugo naranja':28,'milanesa':29,'pizza':30,'hamburguesa':31,'ensalada':33,'omelette':34,'helado':36,'empanada':37,'sandwich':39,'mate':42,'pure':43,'pescado':44,'batata':48,'durazno almibar':50,'durazno almibar escurrido':51,'durazno escurrido':51,'durazno':53}
+const portion={0:50,3:120,4:15,6:30,7:150,8:120,9:150,15:150,16:150,19:180,26:1.2,27:150,29:150,30:110,31:180,34:120,35:60,37:90,38:30,39:150,40:55,49:80,50:110,51:100,52:110,53:150,58:165,59:85,60:150,63:75,66:65,68:55,69:150,91:50,92:50}
+const chatList=()=>[...all().filter(x=>x.day!=='prefs'&&x.src==='Carga manual').reverse(),...foods,...recipes.map(r=>({...r,u:'porciones',v:scale(r.v,100),src:'Receta'}))]
+function matchFood(name){
+let k=chatClean(name),list=chatList()
+if(!k)return null
+let exact=list.find(x=>chatClean(x.name)===k)
+return exact||(Object.hasOwn(aliases,k)?foods[aliases[k]]:null)}
+function chatLine(text,mine=false,buttons=[]){
+const log=$('chatlog');if(!log)return
+let box=document.createElement('div');box.className='bubble'+(mine?' me':'');box.textContent=text
+for(let [str,fn] of buttons){let b=document.createElement('button');b.type='button';b.textContent=str;b.onclick=fn;box.appendChild(b)}
+log.appendChild(box);log.scrollTop=log.scrollHeight}
+function openChat(){
+draftChat=null
+popup('Chat de Mesa',`<small>${fmt(today(),{day:'numeric',month:'long',year:'numeric'})} · Registro automático en este dispositivo</small><div id=chatlog class=chatlog aria-live=polite></div><form class=chatbox onsubmit="event.preventDefault();talk()"><input aria-label="Mensaje" id=utterance autocomplete=off maxlength=500 placeholder="¿Qué comiste?" required><button class=dark>Enviar</button></form><small>Las unidades son estimaciones. Para mayor precisión indicá gramos o ml. Escribí «cancelar» o «deshacer» cuando lo necesites.</small>`)
+chatLine('Sin fecha, registro hoy. Contame una comida por mensaje. Por ejemplo, «Ayer a las 17:30 merendé 150 g de duraznos en almíbar y una banana».')
+$('utterance').focus()}
+function meta(t){
+let date=today(),time='',meal=-1
+let rx=[/\bdesayun(?:o|e|ar|ando)\b/g,/\b(?:almuerzo|almorce|almorzar|almorzando|mediodia)\b/g,/\b(?:merende|merienda|merendar|merendando)\b/g,/\b(?:cena|cene|cenar|cenando)\b/g]
+rx.forEach((re,i)=>{if(re.test(t)){if(meal>=0&&meal!==i)throw Error('Mandame cada comida en un mensaje separado.');meal=i;t=t.replace(re,' ')}})
+t=t.replace(/\b(anteayer|ayer|hoy)\b/g,(_,a)=>{date=move(today(),a==='ayer'?-1:a==='anteayer'?-2:0);return ' '})
+t=t.replace(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/,(_,d,m,y)=>{date=y+'-'+m.padStart(2,'0')+'-'+d.padStart(2,'0');if(isNaN(+D(date))||iso(D(date))!==date)throw Error('Revisá la fecha. Usá día/mes/año.');return ' '})
+t=t.replace(/(?:\ba las? |\btipo (?:las )?|\b)(\d{1,2}):(\d{2})\s*(?:hs?|horas)?\b|\ba las? (\d{1,2})\b\s*(?:hs?|horas)?\b|\b(\d{1,2})\s*(?:hs?|horas)\b/,(_,h,min,a,b)=>{let n=+(h||a||b);if(n<12&&/\b(tarde|noche|pm)\b/.test(t))n+=12
+if(n>23||+min>59)throw Error('Revisá la hora. Usá un horario como 17:30.')
+time=String(n).padStart(2,'0')+':'+(min||'00');return ' '})
+return {date,time,meal,t:t.replace(/\b(?:de la |por la )?(manana|tarde|noche|pm|am)\b/g,' ').trim()}}
+const unitsRx=/\b(\d+(?:[.,]\d+)?|medio|media|un|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|doce)\s*(kilogramos?|kilos?|kg|gramos?|grs?|g|mililitros?|ml|litros?|lts?|l|vasos?|tazas?|cucharaditas?|cucharadas?|rebanadas?|rodajas?|porciones?|porcion|unidades?|latas?)?\b/
+function parsePart(t){
+let hit=t.match(unitsRx)
+let n=hit?({un:1,una:1,medio:.5,media:.5,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,doce:12}[hit[1]]??Number(hit[1].replace(',','.'))):null
+let name=chatClean(t.replace(unitsRx,' '));return {name,n,u:hit?.[2]||'',food:matchFood(name)}}
+function amount(p){
+let {food:f,n,u}=p,i=foods.indexOf(f)
+if(!n||n<=0)return null
+if(!u&&p.explicit)return n
+if(/^(kg|kilo)/.test(u))return f.u==='g'?n*1000:null
+if(/^(g|ml|mililitro)/.test(u))return f.u===(u.startsWith('g')?'g':'ml')?n:null
+if(/^(l$|litro|lt)/.test(u))return f.u==='ml'?n*1000:null
+if(/^(vaso|taza)/.test(u))return n*(f.u==='ml'?(u.startsWith('vaso')?200:240):({10:158,1:80,2:245,14:198,21:140}[i]||0))
+if(u.startsWith('cuchara'))return n*(u.startsWith('cucharadita')?5:15)
+if(u.startsWith('lata'))return i===13?n*120:null
+return n*(f.u==='porciones'?1:portion[i]||0)}
+function askChat(t,options){
+let d=draftChat
+chatLine(t,false,options.map(([label,fn])=>[label,()=>{if(d!==draftChat)return;clearButtons();chatLine(label,true);fn()}]))}
+function clearButtons(){$('chatlog')?.querySelectorAll('button').forEach(b=>b.disabled=true)}
+function undoChat(){
+if(!lastBatch.length)return chatLine('No tengo una carga reciente para deshacer.')
+let list=all()
+if(lastBatch.some(x=>!list.some(y=>JSON.stringify(x)===JSON.stringify(y))))return chatLine('El registro cambió. Podés editarlo desde el diario.')
+localStorage.setItem(key,JSON.stringify(list.filter(r=>!lastBatch.some(x=>x.id===r.id))))
+lastBatch=[];go(day,0,true);chatLine('Deshice la última carga del chat.')}
+
+
+async function semantic(p){
+let current=draftChat
+chatLine('Buscando opciones similares con IA local. La primera descarga requiere Wi-Fi. También podés escribir el nombre correcto.')
+try{
+if(!chatModel){let {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/transformers.min.js')
+env.allowLocalModels=false;env.backends.onnx.wasm.numThreads=1
+chatModel=await pipeline('feature-extraction','Xenova/paraphrase-multilingual-MiniLM-L12-v2',{dtype:'q8',device:'wasm'})}
+let list=chatList().slice(0,140),v=await chatModel([p.name,...list.map(x=>x.name)],{pooling:'mean',normalize:true})
+if(current!==draftChat||p.food||!$('chatlog'))return
+let [a,...b]=v.tolist()
+choiceChat=list.map((x,i)=>[x,a.reduce((n,y,j)=>n+y*b[i][j],0)]).sort((x,y)=>y[1]-x[1]).slice(0,4).map(x=>x[0])
+clearButtons();foodOptions(p,false)
+}catch{if(current===draftChat&&!p.food)chatLine('No se pudo cargar el modelo. Escribí el nombre del alimento o usá la carga manual.')}}
+// Character n-gram nearest-neighbor classifier for informal names and typos.
+function features(text){
+let vec=new Map()
+for(let w of chatClean(text).split(' ')){
+let t='^'+w+'$'
+for(let n of [2,3])for(let j=0;j<=t.length-n;j++){let f=t.slice(j,j+n);vec.set(f,(vec.get(f)||0)+1)}
+}
+return vec}
+function neighbors(text){
+let a=features(text),scores=new Map(),length=v=>Math.sqrt([...v.values()].reduce((s,n)=>s+n*n,0))
+function train(label,food){
+let b=features(label),dot=0
+for(let [k,n] of b)dot+=n*(a.get(k)||0)
+let score=dot/(length(a)*length(b)||1)
+if(score>.27&&score>(scores.get(food)||0))scores.set(food,score)}
+chatList().forEach(f=>train(f.name,f))
+for(let [label,i] of Object.entries(aliases))train(label,foods[i])
+return [...scores].sort((a,b)=>b[1]-a[1]).map(x=>x[0])}
+function foodOptions(p,ai=true){
+let options=choiceChat.map(x=>[x.name,()=>{p.food=x;continueChat()}])
+if(ai)options.push(['Buscar con IA local',()=>semantic(p)])
+askChat('¿Qué alimento corresponde a «'+p.name+'»? Si no está, escribí otro nombre. Todavía no guardé la comida.',options)}
+function continueChat(){
+let d=draftChat
+if(d.meal<0){d.need='meal';return askChat('¿En cuál de las cuatro comidas lo registro?',meals.map((x,i)=>[x,()=>{d.meal=i;continueChat()}]))}
+for(let p of d.parts){
+d.part=p
+if(!p.food){d.need='food'
+choiceChat=[...new Set([...lookupFood([...chatList(),...db],p.name).slice(0,2),...neighbors(p.name)])].slice(0,4)
+return foodOptions(p)}
+if(!amount(p)){d.need='amount';return chatLine('¿Cuánto consumiste de '+p.food.name+'? Indicá la cantidad en '+p.food.u+'.')}
+}
+let batch=d.parts.map(p=>({id:crypto.randomUUID(),day:d.date,time:d.time,m:d.meal,name:p.food.name,v:p.food.v,q:amount(p),u:p.food.u,src:'Chat · '+p.food.src}))
+if(batch.some(x=>!Number.isFinite(x.q)||x.q<=0||x.q>30000)){draftChat=null;return chatLine('Revisá las cantidades y volvé a escribir la comida.')}
+let existing=all()
+if(!d.again&&batch.every(x=>existing.some(y=>y.day===x.day&&y.m===x.m&&y.name===x.name&&y.q===x.q&&y.u===x.u))){d.need='duplicate';return askChat('Ya hay una carga igual en esa comida. ¿Querés sumarla otra vez?',[['Sí, repetir',()=>{d.again=true;continueChat()}],['Cancelar',()=>{draftChat=null;chatLine('Sin cambios.')} ]])}
+localStorage.setItem(key,JSON.stringify([...existing,...batch]))
+lastBatch=batch;draftChat=null;go(d.date,0,true)
+let v=total(batch)
+chatLine('Registré '+meals[d.meal].toLowerCase()+' · '+fmt(d.date)+(d.time?' · '+d.time:'')+'\n'+batch.map(x=>x.name+' · '+num(x.q)+' '+x.u).join('\n')+'\n\n≈ '+num(v[0])+' kcal · '+num(v[1])+' g de proteína\n'+num(v[2])+' g de carbohidratos · '+num(v[3])+' g de grasas'+(batch.some(x=>x.v.includes(null))?'\nHay datos nutricionales incompletos.':'')+'\nProteína del día: '+num(total(on(d.date))[1])+' de '+goals[1]+' g',false,[['Deshacer esta carga',()=>{clearButtons();undoChat()}]])}
+function talk(){
+let raw=$('utterance').value.trim();if(!raw)return
+$('utterance').value='';clearButtons();chatLine(raw,true)
+let s=norm(raw).replace(/\s+/g,' ').replace(/[.!]+$/,'').trim()
+try{
+if(s==='cancelar'){draftChat=null;return chatLine('Cancelado.')}
+if(s==='deshacer'){draftChat=null;return undoChat()}
+if(/\?|\b(no|sin|voy a|quiero comer|manana voy|comeria|cuanto|cuantos|cuantas|podria|puedo|deberia|quizas)\b/.test(s))return chatLine('No guardé nada. Describí únicamente lo que consumiste.')
+if(draftChat){
+let d=draftChat,p=d.part
+if(d.need==='meal'){let answer=meta(s);d.meal=answer.meal;if(answer.time)d.time=answer.time;if(/ayer|hoy|\//.test(s))d.date=answer.date}
+if(d.need==='duplicate'){if(!/^si\b/.test(s)){draftChat=null;return chatLine('Sin cambios.')}d.again=true}
+if(d.need==='food'){let q=parsePart(s);if(q.n){p.n=q.n;p.u=q.u}p.name=q.name;p.food=q.food}
+if(d.need==='amount'){let q=parsePart(s);if(q.name&&matchFood(q.name)!==p.food)return chatLine('Indicá solo la cantidad de '+p.food.name+' o escribí cancelar.');p.n=q.n;p.u=q.u;p.explicit=!q.u&&!q.name&&/^\d/.test(s)}
+return continueChat()}
+let d=meta(s)
+if(/\b(lunes|martes|miercoles|jueves|viernes|sabado|domingo|anoche)\b/.test(d.t))return chatLine('Indicá la fecha como ayer, hoy o día/mes/año.')
+let t=d.t.replace(/\b(?:almorce|comi|consumi|tome|fue|eran|ingeri|agrega|anota|registra|agregame|anotame|registrame)\b/g,' ').replace(/\b(\d+)\s*(?:y media|y medio)\b/g,(_,a)=>String(+a+.5)).replace(/\b(un|una) y medi[oa]\b/g,'1.5').replace(/(\d),(\d)/g,'$1.$2').replace(/\b1\/2\b/g,'0.5').replace(/\b1\/4\b/g,'0.25').replace(/\b(?:fue|durante|para|en|la|el|mi|yo|me|comi|consumi|tome|a|y)\b\s*$/g,'').trim()
+let parts=t.split(/\s*[,;+\n]\s*|\s+y\s+(?!queso\b)|\s+con\s+(?=\d|una?\b|dos\b|tres\b)/).flatMap(x=>matchFood(parsePart(x).name)?[x]:x.split(/\s+con\s+(?!almibar\b)/)).map(parsePart).filter(x=>x.name)
+if(parts.some(p=>/\d/.test(p.name)))return chatLine('Separá cada alimento con una coma y revisá las cantidades. No guardé nada.')
+if(!parts.length)return chatLine('Decime qué comiste y cuánto, por ejemplo «Desayuné dos huevos y una banana».')
+draftChat={...d,parts};continueChat()
+}catch(e){draftChat=null;chatLine(e.message||'Revisá el mensaje y el almacenamiento.')}}
+Object.assign(window,{openChat,talk})
 
