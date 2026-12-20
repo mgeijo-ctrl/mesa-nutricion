@@ -1,0 +1,14 @@
+{
+  "name": "mesa-nutricion",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild app.js --bundle --minify --outfile=mesa.js"
+  },
+  "dependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "@zxing/library": "0.21.3",
+    "esbuild": "^0.28.2",
+    "lucide": "^1.94.0"
+  }
+}
