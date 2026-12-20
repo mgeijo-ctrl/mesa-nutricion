@@ -29,3 +29,11 @@ El chat interpreta primero los alimentos conocidos y cantidades por unidad de fo
 El único modelo solicitado es openrouter/free. El límite diario y la disponibilidad dependen del servicio. Al fallar, Mesa continúa localmente. El modelo interpreta los alimentos y cantidades, el catálogo de Mesa calcula los nutrientes. Revisá el registro y deshacelo si la interpretación es incorrecta.
 
 Para probar el chat instalá jsdom en el entorno de pruebas y ejecutá node test-chat.cjs, node test-shake.cjs y node test-router.cjs. Este último simula las respuestas externas.
+
+## Gemini con Firebase AI Logic
+
+En el chat, elegí Conectar Gemini gratis. Usá únicamente un proyecto Firebase Spark sin facturación vinculada. Activá Gemini Developer API desde AI Logic y registrá una app web. Pegá firebaseConfig directamente en el panel de Mesa. No uses una clave de Gemini ni subas credenciales a GitHub. La prueba de conexión consume una solicitud y no crea entradas en el diario.
+
+Cuando está conectado, Gemini 3.5 Flash-Lite recibe los mensajes de comida y las aclaraciones para interpretar porciones, alimentos y etiquetas. No se adjunta el historial del diario. Las respuestas se validan en el navegador. Si falta una referencia local se puede aceptar o descartar la estimación del modelo. Si falla Google se ofrece el modo local sin saltar a otro proveedor. Desconectar quita la configuración del navegador. La gratuidad depende del plan Spark y de los límites de Google. No vincules una cuenta de facturación.
+
+Para probar el SDK con respuestas HTTP simuladas usá node test-gemini.cjs con jsdom instalado.

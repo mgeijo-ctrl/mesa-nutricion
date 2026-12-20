@@ -1,3 +1,4 @@
+import {readConfig,generate,buildPrompt} from './gemini.js'
 import {db,lookupFood} from './catalog.js'
 import {MessageCircle,NotebookText,ChartColumn,ChefHat,SlidersHorizontal,Plus,Camera,ScanBarcode,ChevronLeft,ChevronRight,X,Pencil,Flame,Search,createElement} from 'lucide'
 import {BrowserMultiFormatReader,DecodeHintType,BarcodeFormat} from '@zxing/library'
@@ -283,6 +284,7 @@ let box=document.createElement('div');box.className='bubble'+(mine?' me':'');box
 for(let [str,fn] of buttons){let b=document.createElement('button');b.type='button';b.textContent=str;b.onclick=fn;box.appendChild(b)}
 log.appendChild(box);log.scrollTop=log.scrollHeight}
 function openChat(){
+gemThread=[]
 draftChat=null
 popup('Chat de Mesa',`<small>${fmt(today(),{day:'numeric',month:'long',year:'numeric'})} · Registro automático en este dispositivo</small>${aiPanel()}<div id=chatlog class=chatlog aria-live=polite></div><form class=chatbox onsubmit="event.preventDefault();talk()"><input aria-label="Mensaje" id=utterance autocomplete=off maxlength=500 placeholder="¿Qué comiste?" required><button class=dark>Enviar</button></form><small>Las unidades son estimaciones. Para mayor precisión indicá gramos o ml. Escribí «cancelar» o «deshacer» cuando lo necesites.</small>`)
 chatLine('Sin fecha, registro hoy. Contame una comida por mensaje. Por ejemplo, «Ayer a las 17:30 merendé 150 g de duraznos en almíbar y una banana».')
@@ -426,6 +428,9 @@ if(!amount(p)){d.need='amount';return chatLine('¿Cuánto consumiste de '+p.food
 }
 let batch=d.parts.map(p=>({id:crypto.randomUUID(),day:d.date,time:d.time,m:d.meal,name:p.food.name,v:p.food.v,q:amount(p),u:p.food.u,src:'Chat · '+p.food.src}))
 if(batch.some(x=>!Number.isFinite(x.q)||x.q<=0||x.q>30000)){draftChat=null;return chatLine('Revisá las cantidades y volvé a escribir la comida.')}
+if(!d.estimateOK&&d.parts.some(p=>p.estimated)){
+d.need='estimate'
+return askChat('Gemini estimó los alimentos marcados con ≈. Revisá antes de guardar.\\n'+batch.map((x,i)=>(d.parts[i].estimated?'≈ ':'')+x.name+' · '+num(x.q)+' '+x.u+' · '+num(x.q*x.v[0]/100)+' kcal · '+num(x.q*x.v[1]/100)+' g de proteína').join('\\n'),[['Guardar estimación',()=>{d.estimateOK=true;continueChat()}],['Descartar',()=>{draftChat=null;chatLine('Sin cambios.')} ]])}
 let existing=all()
 if(!d.again&&batch.every(x=>existing.some(y=>y.day===x.day&&y.m===x.m&&y.name===x.name&&y.q===x.q&&y.u===x.u))){d.need='duplicate';return askChat('Ya hay una carga igual en esa comida. ¿Querés sumarla otra vez?',[['Sí, repetir',()=>{d.again=true;continueChat()}],['Cancelar',()=>{draftChat=null;chatLine('Sin cambios.')} ]])}
 localStorage.setItem(key,JSON.stringify([...existing,...batch]))
@@ -434,13 +439,14 @@ if(powder)try{setScoop(powder.food.v[1]/100)}catch{}
 lastBatch=batch;draftChat=null;go(d.date,0,true)
 let v=total(batch)
 chatLine('Registré '+meals[d.meal].toLowerCase()+' · '+fmt(d.date)+(d.time?' · '+d.time:'')+'\n'+batch.map(x=>x.name+' · '+num(x.q)+' '+(x.src==='Chat · Etiqueta por scoop'?(x.q===1?'scoop':'scoops'):x.u)).join('\n')+'\n\n≈ '+num(v[0])+' kcal · '+num(v[1])+' g de proteína\n'+num(v[2])+' g de carbohidratos · '+num(v[3])+' g de grasas'+(batch.some(x=>x.v.includes(null))?'\nHay datos nutricionales incompletos.':'')+'\nProteína del día: '+num(total(all().filter(x=>x.day===d.date))[1])+' de '+goals[1]+' g',false,[['Deshacer esta carga',()=>{clearButtons();undoChat()}]])}
-async function talk(){if(requestChat)return
+async function talk(localOnly=false){if(requestChat)return
 let raw=$('utterance').value.trim();if(!raw)return
 $('utterance').value='';clearButtons();chatLine(raw,true)
 let s=norm(raw).replace(/\s+/g,' ').replace(/[.!]+$/,'').replace(/\b(?:scoops?|medidas?) y medi[oa]\b/g,'scoop y medio').replace(/\b(un|una|1) scoop y medio\b/g,'1.5 scoop').trim()
 try{
-if(s==='cancelar'){draftChat=null;return chatLine('Cancelado.')}
-if(s==='deshacer'){draftChat=null;return undoChat()}
+if(s==='cancelar'){gemThread=[];draftChat=null;return chatLine('Cancelado.')}
+if(s==='deshacer'){gemThread=[];draftChat=null;return undoChat()}
+if(gemConfig&&!localOnly&&!draftChat)return await interpretGem(raw)
 if(draftChat?.need==='scoop'&&/^(no se|no lo se|ni idea)$/.test(s)){return chatLine('Buscá en la etiqueta «proteínas por porción» y comprobá cuántos scoops son una porción. Escribí el aporte por scoop o «cancelar».')}
 if(/\?|\b(no|sin|voy a|quiero comer|manana voy|comeria|cuanto|cuantos|cuantas|podria|puedo|deberia|quizas)\b/.test(s))return chatLine('No guardé nada. Describí únicamente lo que consumiste.')
 if(draftChat){
@@ -459,6 +465,7 @@ if(d.need==='meal'){let answer=meta(s);d.meal=answer.meal;if(answer.time)d.time=
 let scoop=d.parts.find(x=>x.scoop&&!x.food)
 if(scoop&&answer.meal>=0){let n=readScoop(answer.t.replace(/^[ ,:]+/,'').trim());if(n>0&&n<=150)scoop.food=scoopFood(n)}
 if(/ayer|hoy|\//.test(s))d.date=answer.date}
+if(d.need==='estimate'){if(!/^si$|^guardar$/.test(s)){draftChat=null;return chatLine('Sin cambios.')}d.estimateOK=true}
 if(d.need==='duplicate'){if(!/^si\b/.test(s)){draftChat=null;return chatLine('Sin cambios.')}d.again=true}
 if(d.need==='food'){let q=parsePart(s);if(q.n){p.n=q.n;p.u=q.u}p.name=q.name;p.food=q.food}
 if(d.need==='amount'){let q=parsePart(s);if(q.name&&matchFood(q.name)!==p.food)return chatLine('Indicá solo la cantidad de '+p.food.name+' o escribí cancelar.');p.n=q.n;p.u=q.u;p.explicit=!q.u&&!q.name&&/^\d/.test(s)}
@@ -474,7 +481,7 @@ let custom=labelPart(x)
 if(custom)return [custom]
 return matchFood(parsePart(x).name)?[parsePart(x)]:x.split(/\s+con\s+(?!almibar\b)/).map(parsePart)
 }).filter(x=>x.name)
-if(routerKey&&!parts.some(p=>p.scoop||p.label)&&!(parts.length&&parts.every(p=>p.food&&amount(p))))return await askFree(raw,d,{...d,parts})
+if(!localOnly&&routerKey&&!parts.some(p=>p.scoop||p.label)&&!(parts.length&&parts.every(p=>p.food&&amount(p))))return await askFree(raw,d,{...d,parts})
 if(parts.some(p=>/\d/.test(p.name)))return chatLine('Separá cada alimento con una coma y revisá las cantidades. No guardé nada.')
 if(!parts.length)return chatLine('Decime qué comiste y cuánto, por ejemplo «Desayuné dos huevos y una banana».')
 draftChat={...d,parts};continueChat()
@@ -497,7 +504,8 @@ return ' '+Number(((total?1:n)*Number(weight)).toFixed(4))+' '+u+' '+name.replac
 }
 let routerKey='',requestChat=null
 const pkceKey='mesa.openrouter.pkce'
-function aiPanel(){
+function aiPanel(){return gemPanel()+(gemConfig?"":freePanel())}
+function freePanel(){
 return routerKey?'<div class="row info"><b>IA gratuita activa</b><button type=button onclick="disconnectAI()">Desconectar</button></div>':
 '<details class="info"><summary><b>Conectar IA gratis</b> · OpenRouter</summary><p>Para interpretar frases libres, se enviará el texto de cada nueva comida a OpenRouter y al proveedor del modelo. No incluyas datos sensibles. Tu historial queda en este dispositivo.</p><p>Solo modelos gratuitos, con límites. Si el servicio falla, Mesa sigue en modo local. No necesitás comprar créditos.</p><button type=button class="wide dark" onclick="connectAI()">Autorizar en OpenRouter</button><small>La conexión se pierde al recargar. Podés revocar el acceso en <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer">OpenRouter</a>.</small></details>'
 }
@@ -562,4 +570,82 @@ draftChat=local
 if(!draftChat?.parts.length||draftChat===local&&local.parts.some(p=>/\d/.test(p.name))){draftChat=null;return chatLine('No pude separar la comida. Indicá alimento y cantidad.')}
 continueChat()
 }
+const gemKey='mesa.firebase.web.v1'
+let gemConfig=null,gemThread=[]
+try{let saved=localStorage.getItem(gemKey);if(saved)gemConfig=readConfig(saved)}catch{}
+function gemPanel(){
+if(gemConfig)return '<div class="row info"><b>Gemini · Flash-Lite</b><button type=button onclick="disableGem()">Desconectar</button></div>'
+return '<details class=info><summary><b>Conectar Gemini gratis</b></summary><p>Se configura una vez por navegador. Usá un proyecto de Firebase Spark sin facturación. Mesa no puede comprobar tu plan.</p><ol><li>Entrá a <a href="https://console.firebase.google.com/" target="_blank" rel="noopener noreferrer">Firebase</a> y creá un proyecto sin vincular una cuenta de facturación.</li><li>En AI Logic, elegí Comenzar y activá Gemini Developer API.</li><li>En Descripción general, agregá una app web (&lt;/&gt;). Copiá el bloque firebaseConfig que muestra Google.</li></ol><label>Configuración web de Firebase<textarea id=gemText rows=4 spellcheck=false autocorrect=off style="width:100%;font:16px monospace" placeholder="const firebaseConfig = { ... }"></textarea></label><small>Usá solo la configuración pública de Firebase. Nunca pegues una clave privada de Gemini.</small><p><label><input id=consentGem type=checkbox style="width:24px;min-height:20px"> Confirmo que uso Spark sin facturación. Acepto enviar a Google los mensajes de comida y sus aclaraciones. Google puede usarlos para mejorar sus productos. Evitá datos sensibles.</label></p><button class="wide dark" type=button onclick="setupGem(this)">Probar y conectar</button><p id=gemStatus role=status></p></details>'
+}
+function gemFailure(e){
+let s=String(e?.message||e)
+if(/429|quota|resource.exhausted/i.test(s))return 'Se agotó la cuota de Gemini. Podés usar el modo local.'
+if(/403|permission|api.key|400|404|not.found/i.test(s))return 'Revisá la configuración web y que Gemini Developer API esté activada en Firebase AI Logic.'
+return 'Gemini no respondió correctamente. Revisá la conexión o probá más tarde.'
+}
+async function setupGem(button){
+let out=$('gemStatus')
+if(!$('consentGem').checked){out.textContent='Confirmá el plan y el envío de mensajes para continuar.';return}
+let config
+try{config=readConfig($('gemText').value)}catch(e){out.textContent=e.message;return}
+button.disabled=true;out.textContent='Probando con un mensaje de ejemplo…'
+try{
+let reply=await generate(config,buildPrompt(['Almorcé tres empanadas de carne de 52 g cada una'],today()))
+if(!out.isConnected||!$('d').open)return
+let sample=fromGem(reply)
+if(sample.parts.length!==1||amount(sample.parts[0])!==156||sample.meal!==1)throw Error()
+localStorage.setItem(gemKey,JSON.stringify(config));gemConfig=config;routerKey='';openChat()
+chatLine('Gemini respondió correctamente. La prueba de 156 g no se guardó en tu diario.')
+}catch(e){out.textContent=gemFailure(e);button.disabled=false}}
+function disableGem(){localStorage.removeItem(gemKey);gemConfig=null;requestChat?.abort();openChat()}
+Object.assign(window,{setupGem,disableGem})
+function fromGem(data){
+if(!Array.isArray(data?.items)||!data.items.length||data.items.length>15)throw Error()
+let date=data.date||today()
+if(!/^\d{4}-\d\d-\d\d$/.test(date)||iso(D(date))!==date||date>today())throw Error()
+let parts=data.items.map(x=>{
+if(typeof x.food!=='string'||!x.food.trim()||x.food.length>90||!['unidad','scoop','ml','g'].includes(x.unit))throw Error()
+let name=x.food.trim(),u=x.unit
+for(let n of [x.count,x.each,x.total])if(n!=null&&(!Number.isFinite(n)||n<=0||n>30000))throw Error()
+if(x.each!=null&&(!x.count||x.total!=null||u==='unidad'||u==='scoop'))throw Error()
+let n=x.each!=null?x.count*x.each:(x.total??(u==='unidad'||u==='scoop'?x.count:null))
+if(n>30000)throw Error()
+let g=null
+if(x.protein!=null){
+let {grams,base,unit}=x.protein
+if(!Number.isFinite(grams)||!Number.isFinite(base)||grams<0||base<=0||unit!==u)throw Error()
+g=grams/base
+if(!Number.isFinite(g)||g>(u==='scoop'?150:1))throw Error()}
+if(u==='scoop')return {scoop:true,n,u:'',name,food:g?scoopFood(g):null}
+if(g!=null&&['g','ml'].includes(u))return {label:true,name,n,u,food:{name,u,v:proteinVector(g*100),src:'Etiqueta interpretada por Gemini'}}
+let food=matchFood(name)
+if(food&&u!=='unidad'&&food.u!==u)food=null
+let part={name,n,u:u==='unidad'?'':u,food}
+if(food&&(amount(part)||u!=='unidad'))return part
+let v=x.estimate
+if(Array.isArray(v)&&v.length===7&&v.every((value,i)=>value==null||Number.isFinite(value)&&value>=0&&value<=(i===6?100000:i===0?3000:500))&&v[0]!=null&&v[1]!=null){
+let single=u==='unidad'
+return {name,n,u:single?'':u,estimated:true,food:{name:cap(name),u:single?'porciones':u,v:single?scale(v,100):v,src:'Estimación de Gemini'}}}
+return part})
+return {parts,date,meal:meals.findIndex(x=>norm(x)===norm(String(data.meal))),time:/^([01]\d|2[0-3]):[0-5]\d$/.test(data.time)?data.time:''}
+}
+async function interpretGem(raw){
+let log=$('chatlog'),input=$('utterance'),button=input.nextElementSibling,ctrl=new AbortController()
+requestChat=ctrl;input.disabled=button.disabled=true
+let note=document.createElement('small');note.textContent='Gemini está interpretando tu comida…';log.appendChild(note);log.scrollTop=log.scrollHeight
+let messages=[...gemThread,raw]
+try{
+let reply=await generate(gemConfig,buildPrompt(messages,today()))
+if(!log.isConnected||ctrl.signal.aborted||!$('d').open)return
+if(!reply.items?.length&&typeof reply.question==='string'&&reply.question.trim()){
+gemThread=messages.length<7?[...messages,'Aclaración solicitada: '+reply.question.slice(0,250)]:[]
+return chatLine(reply.question.slice(0,250))}
+draftChat=fromGem(reply);gemThread=[]
+continueChat()
+}catch(e){
+if(!log.isConnected||ctrl.signal.aborted||!$('d').open)return
+draftChat=null;gemThread=[]
+chatLine(gemFailure(e)+' No se registró esta consulta.',false,[['Interpretar localmente',()=>{clearButtons();input.value=raw;talk(true)}]])
+}finally{note.remove();requestChat=null;input.disabled=button.disabled=false}}
+
 returnAI()
