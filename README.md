@@ -17,3 +17,7 @@ Abrí «Contale a Mesa qué comiste». Escribí una comida por mensaje, por ejem
 Los nombres habituales, unidades y cantidades se resuelven mediante reglas locales. Con alimentos no reconocidos, «Buscar con IA local» descarga el modelo multilingüe Xenova/paraphrase-multilingual-MiniLM-L12-v2 y compara el texto con alimentos frecuentes y recetas. La primera descarga puede ser grande. La IA solo propone coincidencias que elegís vos. Los cálculos siempre provienen del catálogo o las etiquetas. No es un chat de propósito general.
 
 Las porciones se estiman. Por ejemplo, huevo cocido 50 g, banana 120 g, tostada integral 30 g. Se asume arroz cocido, pollo cocido y almíbar liviano salvo que especifiques otra variante. Usá una balanza o la etiqueta para mayor precisión. Verificá la respuesta del chat y corregí desde el diario si hace falta.
+
+## Batidos y etiquetas
+
+Podés escribir «Hoy tomé un scoop de proteína con 200 ml de leche de 52 g de proteína por litro». Mesa calcula la parte de la leche (10,4 g), pregunta por la comida y solicita la proteína por scoop. Podés indicar ese valor en el mensaje o reutilizar el último valor desde el chat. Se puede cambiar en Ajustes. Un scoop es una porción de polvo. Los gramos de proteína son los que declara el envase para esa cantidad. No se deducen las calorías ni otros nutrientes de la proteína sola. No requiere un servicio de IA externo.

@@ -148,7 +148,7 @@ let csv=[['Fecha','Comida','Alimento','Cantidad','Unidad',...labels.map((x,i)=>x
 let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='Mesa-'+month+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
 function fields(v,min=false){return `<div class=two>${labels.map((l,i)=>`<label>${l} (${unit[i]})<input type=number step=any inputmode=decimal min="${min&&i===1?1:0}" ${min&&i===1?'required':''} id="n${i}" value="${v[i]??''}"></label>`).join('')}</div>`}
 const getV=()=>labels.map((_,i)=>$('n'+i).value===''?null:+$('n'+i).value)
-function settings(){popup('Mis objetivos',`<p>Metas diarias editables. Dejá en blanco lo que solo quieras registrar.</p><form onsubmit="event.preventDefault();prefs()">${fields(goals.map(x=>x||null),true)}<button class="wide dark">Guardar metas</button></form><button class="wide lime" type=button onclick="backup()">Guardar copia completa</button><label>Importar CSV de Mesa o copia JSON<input type=file accept=".json,.csv" onchange="restore(this.files[0])"></label><small>El diario se guarda solo en este navegador. Antes de borrar datos o cambiar de equipo, descargá una copia. Exportá cada mes desde Historial. Las fotos se procesan en este dispositivo y no se guardan. Al buscar un código, se consulta Open Food Facts. Las recetas y los alimentos genéricos usan valores orientativos. Para mayor precisión usá la etiqueta de tu producto.</small>`)}
+function settings(){popup('Mis objetivos',`<p>Metas diarias editables. Dejá en blanco lo que solo quieras registrar.</p><form onsubmit="event.preventDefault();prefs()">${fields(goals.map(x=>x||null),true)}<button class="wide dark">Guardar metas</button></form><label>Proteína por scoop (g) <input id="scoopPref" type="number" min="0" max="150" step="any" inputmode="decimal" value="${scoopValue()||''}" placeholder="Sin valor guardado"></label><button class="wide lime" onclick="saveScoopPref()">Guardar valor del scoop</button><button class="wide lime" type=button onclick="backup()">Guardar copia completa</button><label>Importar CSV de Mesa o copia JSON<input type=file accept=".json,.csv" onchange="restore(this.files[0])"></label><small>El diario se guarda solo en este navegador. Antes de borrar datos o cambiar de equipo, descargá una copia. Exportá cada mes desde Historial. Las fotos se procesan en este dispositivo y no se guardan. Al buscar un código, se consulta Open Food Facts. Las recetas y los alimentos genéricos usan valores orientativos. Para mayor precisión usá la etiqueta de tu producto.</small>`)}
 function prefs(){save({day:'prefs',id:'prefs',goals:getV().map(x=>x||0)})}
 function mealSelect(){return `<label>Comida<select id=meal onchange="setM(+this.value)">${meals.map((s,i)=>`<option value=${i} ${i===m?'selected':''}>${s}</option>`).join('')}</select></label>`}
 function setM(i){m=i}
@@ -298,6 +298,53 @@ if(n>23||+min>59)throw Error('Revisá la hora. Usá un horario como 17:30.')
 time=String(n).padStart(2,'0')+':'+(min||'00');return ' '})
 return {date,time,meal,t:t.replace(/\b(?:de la |por la )?(manana|tarde|noche|pm|am)\b/g,' ').trim()}}
 const unitsRx=/\b(\d+(?:[.,]\d+)?|medio|media|un|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|doce)\s*(kilogramos?|kilos?|kg|gramos?|grs?|g|mililitros?|ml|litros?|lts?|l|vasos?|tazas?|cucharaditas?|cucharadas?|rebanadas?|rodajas?|porciones?|porcion|unidades?|latas?)?\b/
+// Keep label concentrations independent of the amount actually consumed.
+const labelRx=/\b(\d+(?:[.,]\d+)?)\s*(?:gramos?|grs?|g)\s*(?:de\s*)?prote(?:ina|inas|in|s)?\s*(?:por(?:\s+cada)?|cada|al|\/|x)\s*(\d+(?:[.,]\d+)?)?\s*(litros?|lts?|l|ml|mililitros?|gramos?|grs?|g|kg|scoops?|medidas?|porciones?|porcion)\b/
+const dec=x=>Number(x.replace(',','.'))
+const proteinVector=n=>[null,n,null,null,null,null,null]
+const scoopKey='mesa-proteina-scoop'
+function scoopValue(){let n=Number(localStorage.getItem(scoopKey));return n>0&&n<=150?n:0}
+function setScoop(n){if(n>0&&n<=150)localStorage.setItem(scoopKey,String(n));else localStorage.removeItem(scoopKey)}
+function scoopFood(g){return {name:'Shake proteico · '+num(g)+' g de proteína por scoop',u:'porciones',v:proteinVector(g*100),src:'Etiqueta por scoop'}}
+function labelPart(t){
+let label=t.match(labelRx),rest=t.replace(labelRx,' ').trim()
+let scoop=/\b(?:scoops?|medidas?|shakes?|batidos?|whey|proteina en polvo)\b/.test(rest)&&!/\bleche\b/.test(rest)
+if(!scoop&&!label)return null
+let base=label?.[3]||'',per=label?dec(label[1])/(label[2]?dec(label[2]):1):null
+if(label&&(!Number.isFinite(per)||per<0))throw Error('Revisá los valores de la etiqueta.')
+if(scoop){
+let given=rest.match(/\b(\d+(?:[.,]\d+)?)\s*(?:g|grs?|gramos?)\s*(?:de\s*)?prote(?:ina|inas|in|s)?\b/)
+if(given)rest=rest.replace(given[0],' ')
+let qty=rest.match(/\b(\d+(?:\.\d+)?|un|una|dos|tres|medio|media|cuatro)\s*(?:scoops?|medidas?|shakes?|batidos?)\b/)
+let n=qty?parsePart(qty[1]).n:null
+let g=label&&/^(scoop|medida|porcion)/.test(base)?per:given&&n===1?dec(given[1]):null
+if(g!=null&&(!(g>0)||g>150))throw Error('Revisá cuántos gramos de proteína aporta un scoop.')
+return {scoop:true,n,u:'',name:'shake proteico',food:g?scoopFood(g):null,g}
+}
+let unit=/^(ml|mililitro|l)/.test(base)?'ml':/^(g|kg)/.test(base)?'g':'porciones'
+let value=per*(unit==='porciones'?100:/^(l|kg)/.test(base) ? 0.1 : 100)
+if(unit!=='porciones'&&value>100)throw Error('Revisá la concentración de proteína y la unidad.')
+let hit=rest.match(unitsRx),n=hit?parsePart(hit[0]).n:null
+let name=chatClean(rest.replace(unitsRx,' ')).replace(/\s+(que tiene|que aporta|tiene|aporta)$/,'').trim()
+if(!name||/\d/.test(name))throw Error('Indicá el alimento, la cantidad y la proteína por porción.')
+name=cap(name).replace(/^Leche (?:la )?serenisima/,'Leche La Serenísima')
+return {name,n,u:hit?.[2]||'',food:{name,u:unit,v:proteinVector(value),src:'Proteína declarada · '+label[0]},label:true}
+}
+function requestScoop(d,p){
+d.need='scoop'
+let saved=scoopValue()
+let msg='¿Cuántos gramos de proteína aporta un scoop según tu envase? Usá la cantidad de proteína, no el peso del polvo.'
+askChat(msg,saved?[[num(saved)+' g por scoop · usar valor anterior',()=>{p.food=scoopFood(saved);continueChat()}]]:[])
+}
+function readScoop(s){
+let label=s.match(labelRx)
+if(label&&/^(scoop|medida|porcion)/.test(label[3]))return dec(label[1])/dec(label[2]||'1')
+let value=s.match(/(\d+(?:[.,]\d+)?)\s*(?:gramos?|grs?|g)?\s*(?:de\s*)?prote(?:ina|inas|in|s)?\b/)
+if(value&&!label)return dec(value[1])
+if(/^\s*\d+(?:[.,]\d+)?\s*(?:g|grs?|gramos?)?\s*$/.test(s))return dec(s.match(/\d+(?:[.,]\d+)?/)[0])
+return 0
+}
+
 function parsePart(t){
 let hit=t.match(unitsRx)
 let n=hit?({un:1,una:1,medio:.5,media:.5,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,doce:12}[hit[1]]??Number(hit[1].replace(',','.'))):null
@@ -362,9 +409,15 @@ if(ai)options.push(['Buscar con IA local',()=>semantic(p)])
 askChat('¿Qué alimento corresponde a «'+p.name+'»? Si no está, escribí otro nombre. Todavía no guardé la comida.',options)}
 function continueChat(){
 let d=draftChat
+if(!d.preview){
+d.preview=true
+for(let p of d.parts)if(p.label&&amount(p))chatLine(p.food.name+' · '+num(amount(p))+' '+p.food.u+' aportan '+num(amount(p)*p.food.v[1]/100)+' g de proteína.')
+}
 if(d.meal<0){d.need='meal';return askChat('¿En cuál de las cuatro comidas lo registro?',meals.map((x,i)=>[x,()=>{d.meal=i;continueChat()}]))}
 for(let p of d.parts){
 d.part=p
+if(p.scoop&&!p.n){d.need='count';return chatLine('¿Cuántos scoops usaste? Podés responder en números, por ejemplo 1 o 1,5.')}
+if(p.scoop&&!p.food)return requestScoop(d,p)
 if(!p.food){d.need='food'
 choiceChat=[...new Set([...lookupFood([...chatList(),...db],p.name).slice(0,2),...neighbors(p.name)])].slice(0,4)
 return foodOptions(p)}
@@ -375,31 +428,54 @@ if(batch.some(x=>!Number.isFinite(x.q)||x.q<=0||x.q>30000)){draftChat=null;retur
 let existing=all()
 if(!d.again&&batch.every(x=>existing.some(y=>y.day===x.day&&y.m===x.m&&y.name===x.name&&y.q===x.q&&y.u===x.u))){d.need='duplicate';return askChat('Ya hay una carga igual en esa comida. ¿Querés sumarla otra vez?',[['Sí, repetir',()=>{d.again=true;continueChat()}],['Cancelar',()=>{draftChat=null;chatLine('Sin cambios.')} ]])}
 localStorage.setItem(key,JSON.stringify([...existing,...batch]))
+let powder=d.parts.find(x=>x.scoop)
+if(powder)try{setScoop(powder.food.v[1]/100)}catch{}
 lastBatch=batch;draftChat=null;go(d.date,0,true)
 let v=total(batch)
-chatLine('Registré '+meals[d.meal].toLowerCase()+' · '+fmt(d.date)+(d.time?' · '+d.time:'')+'\n'+batch.map(x=>x.name+' · '+num(x.q)+' '+x.u).join('\n')+'\n\n≈ '+num(v[0])+' kcal · '+num(v[1])+' g de proteína\n'+num(v[2])+' g de carbohidratos · '+num(v[3])+' g de grasas'+(batch.some(x=>x.v.includes(null))?'\nHay datos nutricionales incompletos.':'')+'\nProteína del día: '+num(total(on(d.date))[1])+' de '+goals[1]+' g',false,[['Deshacer esta carga',()=>{clearButtons();undoChat()}]])}
+chatLine('Registré '+meals[d.meal].toLowerCase()+' · '+fmt(d.date)+(d.time?' · '+d.time:'')+'\n'+batch.map(x=>x.name+' · '+num(x.q)+' '+(x.src==='Chat · Etiqueta por scoop'?(x.q===1?'scoop':'scoops'):x.u)).join('\n')+'\n\n≈ '+num(v[0])+' kcal · '+num(v[1])+' g de proteína\n'+num(v[2])+' g de carbohidratos · '+num(v[3])+' g de grasas'+(batch.some(x=>x.v.includes(null))?'\nHay datos nutricionales incompletos.':'')+'\nProteína del día: '+num(total(on(d.date))[1])+' de '+goals[1]+' g',false,[['Deshacer esta carga',()=>{clearButtons();undoChat()}]])}
 function talk(){
 let raw=$('utterance').value.trim();if(!raw)return
 $('utterance').value='';clearButtons();chatLine(raw,true)
-let s=norm(raw).replace(/\s+/g,' ').replace(/[.!]+$/,'').trim()
+let s=norm(raw).replace(/\s+/g,' ').replace(/[.!]+$/,'').replace(/\b(?:scoops?|medidas?) y medi[oa]\b/g,'scoop y medio').replace(/\b(un|una|1) scoop y medio\b/g,'1.5 scoop').trim()
 try{
 if(s==='cancelar'){draftChat=null;return chatLine('Cancelado.')}
 if(s==='deshacer'){draftChat=null;return undoChat()}
+if(draftChat?.need==='scoop'&&/^(no se|no lo se|ni idea)$/.test(s)){return chatLine('Buscá en la etiqueta «proteínas por porción» y comprobá cuántos scoops son una porción. Escribí el aporte por scoop o «cancelar».')}
 if(/\?|\b(no|sin|voy a|quiero comer|manana voy|comeria|cuanto|cuantos|cuantas|podria|puedo|deberia|quizas)\b/.test(s))return chatLine('No guardé nada. Describí únicamente lo que consumiste.')
 if(draftChat){
 let d=draftChat,p=d.part
-if(d.need==='meal'){let answer=meta(s);d.meal=answer.meal;if(answer.time)d.time=answer.time;if(/ayer|hoy|\//.test(s))d.date=answer.date}
+if(d.need==='count'){
+let count=parsePart(s.replace(',','.'))
+if(!count.n||count.u||!/^((una?|dos|tres|medio|media|[0-9]+([.,][0-9]+)?)( (scoops?|medidas?))?)$/.test(s))return chatLine('Escribí solo la cantidad de scoops.')
+p.n=count.n
+}
+if(d.need==='scoop'){
+let n=readScoop(s)
+if(!n||n>150)return requestScoop(d,p)
+p.food=scoopFood(n)
+}
+if(d.need==='meal'){let answer=meta(s);d.meal=answer.meal;if(answer.time)d.time=answer.time;
+let scoop=d.parts.find(x=>x.scoop&&!x.food)
+if(scoop&&answer.meal>=0){let n=readScoop(answer.t.replace(/^[ ,:]+/,'').trim());if(n>0&&n<=150)scoop.food=scoopFood(n)}
+if(/ayer|hoy|\//.test(s))d.date=answer.date}
 if(d.need==='duplicate'){if(!/^si\b/.test(s)){draftChat=null;return chatLine('Sin cambios.')}d.again=true}
 if(d.need==='food'){let q=parsePart(s);if(q.n){p.n=q.n;p.u=q.u}p.name=q.name;p.food=q.food}
 if(d.need==='amount'){let q=parsePart(s);if(q.name&&matchFood(q.name)!==p.food)return chatLine('Indicá solo la cantidad de '+p.food.name+' o escribí cancelar.');p.n=q.n;p.u=q.u;p.explicit=!q.u&&!q.name&&/^\d/.test(s)}
 return continueChat()}
 let d=meta(s)
 if(/\b(lunes|martes|miercoles|jueves|viernes|sabado|domingo|anoche)\b/.test(d.t))return chatLine('Indicá la fecha como ayer, hoy o día/mes/año.')
-let t=d.t.replace(/\b(?:almorce|comi|consumi|tome|fue|eran|ingeri|agrega|anota|registra|agregame|anotame|registrame)\b/g,' ').replace(/\b(\d+)\s*(?:y media|y medio)\b/g,(_,a)=>String(+a+.5)).replace(/\b(un|una) y medi[oa]\b/g,'1.5').replace(/(\d),(\d)/g,'$1.$2').replace(/\b1\/2\b/g,'0.5').replace(/\b1\/4\b/g,'0.25').replace(/\b(?:fue|durante|para|en|la|el|mi|yo|me|comi|consumi|tome|a|y)\b\s*$/g,'').trim()
-let parts=t.split(/\s*[,;+\n]\s*|\s+y\s+(?!queso\b)|\s+con\s+(?=\d|una?\b|dos\b|tres\b)/).flatMap(x=>matchFood(parsePart(x).name)?[x]:x.split(/\s+con\s+(?!almibar\b)/)).map(parsePart).filter(x=>x.name)
+let t=d.t.replace(/\b(prepare|bebi|mande|hice)\b/g,' ').replace(/\b(?:almorce|comi|consumi|tome|fue|eran|ingeri|agrega|anota|registra|agregame|anotame|registrame)\b/g,' ').replace(/\b(\d+)\s*(?:y media|y medio)\b/g,(_,a)=>String(+a+.5)).replace(/\b(un|una) y medi[oa]\b/g,'1.5').replace(/(\d),(\d)/g,'$1.$2').replace(/\b1\/2\b/g,'0.5').replace(/\b1\/4\b/g,'0.25').replace(/\b(?:fue|durante|para|en|la|el|mi|yo|me|comi|consumi|tome|a|y)\b\s*$/g,'').trim()
+t=t.replace(/\s+con\s+(?=\d+(?:\.\d+)?\s*(?:gramos?|grs?|g)\s*(?:de\s*)?prote(?:ina|inas|in|s)?\b)/g,' de ').replace(/\s*,\s*(?=\d+(?:\.\d+)?\s*g\s*(?:de\s*)?prote\w* (por|cada))/g,' ')
+let parts=t.split(/\s*[,;+\n]\s*|\s+y\s+(?!queso\b)|\s+con\s+(?=\d|una?\b|dos\b|tres\b|leche\b|agua\b)/).flatMap(x=>{
+let custom=labelPart(x)
+if(custom)return [custom]
+return matchFood(parsePart(x).name)?[parsePart(x)]:x.split(/\s+con\s+(?!almibar\b)/).map(parsePart)
+}).filter(x=>x.name)
 if(parts.some(p=>/\d/.test(p.name)))return chatLine('Separá cada alimento con una coma y revisá las cantidades. No guardé nada.')
 if(!parts.length)return chatLine('Decime qué comiste y cuánto, por ejemplo «Desayuné dos huevos y una banana».')
 draftChat={...d,parts};continueChat()
 }catch(e){draftChat=null;chatLine(e.message||'Revisá el mensaje y el almacenamiento.')}}
 Object.assign(window,{openChat,talk})
 
+
+window.saveScoopPref=()=>{let el=$('scoopPref');if(!el.reportValidity())return;setScoop(+el.value);$('d').close();toast('Preferencia actualizada')}
