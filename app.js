@@ -1,4 +1,4 @@
-import {readConfig,generate,buildPrompt} from './gemini.js'
+import {readConfig,generate,buildPrompt,resetGem} from './gemini.js'
 import {db,lookupFood} from './catalog.js'
 import {MessageCircle,NotebookText,ChartColumn,ChefHat,SlidersHorizontal,Plus,Camera,ScanBarcode,ChevronLeft,ChevronRight,X,Pencil,Flame,Search,createElement} from 'lucide'
 import {BrowserMultiFormatReader,DecodeHintType,BarcodeFormat} from '@zxing/library'
@@ -575,10 +575,11 @@ let gemConfig=null,gemThread=[]
 try{let saved=localStorage.getItem(gemKey);if(saved)gemConfig=readConfig(saved)}catch{}
 function gemPanel(){
 if(gemConfig)return '<div class="row info"><b>Gemini · Flash-Lite</b><button type=button onclick="disableGem()">Desconectar</button></div>'
-return '<details class=info><summary><b>Conectar Gemini gratis</b></summary><p>Se configura una vez por navegador. Usá un proyecto de Firebase Spark sin facturación. Mesa no puede comprobar tu plan.</p><ol><li>Entrá a <a href="https://console.firebase.google.com/" target="_blank" rel="noopener noreferrer">Firebase</a> y creá un proyecto sin vincular una cuenta de facturación.</li><li>En AI Logic, elegí Comenzar y activá Gemini Developer API.</li><li>En Descripción general, agregá una app web (&lt;/&gt;). Copiá el bloque firebaseConfig que muestra Google.</li></ol><label>Configuración web de Firebase<textarea id=gemText rows=4 spellcheck=false autocorrect=off style="width:100%;font:16px monospace" placeholder="const firebaseConfig = { ... }"></textarea></label><small>Usá solo la configuración pública de Firebase. Nunca pegues una clave privada de Gemini.</small><p><label><input id=consentGem type=checkbox style="width:24px;min-height:20px"> Confirmo que uso Spark sin facturación. Acepto enviar a Google los mensajes de comida y sus aclaraciones. Google puede usarlos para mejorar sus productos. Evitá datos sensibles.</label></p><button class="wide dark" type=button onclick="setupGem(this)">Probar y conectar</button><p id=gemStatus role=status></p></details>'
+return '<details class=info><summary><b>Conectar Gemini gratis</b></summary><p>Se configura una vez por navegador. Usá un proyecto de Firebase Spark sin facturación. Mesa no puede comprobar tu plan.</p><ol><li>Entrá a <a href="https://console.firebase.google.com/" target="_blank" rel="noopener noreferrer">Firebase</a> y creá un proyecto sin vincular una cuenta de facturación.</li><li>En AI Logic, elegí Comenzar y activá Gemini Developer API.</li><li>En Descripción general, agregá una app web (&lt;/&gt;). Copiá el bloque firebaseConfig que muestra Google.</li><li>Registrá Mesa en Seguridad → App Check con Fraud Defense (reCAPTCHA Enterprise) y la clave de sitio de tipo Web, basada en puntuación, del dominio de Mesa.</li></ol><label>Configuración web de Firebase<textarea id=gemText rows=4 spellcheck=false autocorrect=off style="width:100%;font:16px monospace" placeholder="const firebaseConfig = { ... }"></textarea></label><label>Clave de sitio reCAPTCHA Enterprise (App Check)<input id=gemSite type=text autocomplete=off spellcheck=false placeholder="ID de la clave de sitio" style="width:100%;font-size:16px"></label><small>Usá solo la configuración pública de Firebase y la clave de sitio, no una clave secreta. Nunca pegues una clave privada de Gemini.</small><p><label><input id=consentGem type=checkbox style="width:24px;min-height:20px"> Confirmo que uso Spark sin facturación. Acepto enviar a Google los mensajes de comida y sus aclaraciones. Google puede usarlos para mejorar sus productos. Evitá datos sensibles.</label></p><button class="wide dark" type=button onclick="setupGem(this)">Probar y conectar</button><p id=gemStatus role=status></p></details>'
 }
 function gemFailure(e){
 let s=String(e?.message||e)
+if(/401|unauthenticated|unauthorized|app.check|recaptcha/i.test(s+' '+(e?.code||'')))return 'Firebase no pudo verificar App Check. Revisá que la clave de sitio sea la registrada en Fraud Defense, que el dominio esté autorizado y que el navegador no bloquee reCAPTCHA. No hace falta activar facturación.'
 if(/429|quota|resource.exhausted/i.test(s))return 'Se agotó la cuota de Gemini. Podés usar el modo local.'
 if(/403|permission|api.key|400|404|not.found/i.test(s))return 'Revisá la configuración web y que Gemini Developer API esté activada en Firebase AI Logic.'
 return 'Gemini no respondió correctamente. Revisá la conexión o probá más tarde.'
@@ -587,8 +588,8 @@ async function setupGem(button){
 let out=$('gemStatus')
 if(!$('consentGem').checked){out.textContent='Confirmá el plan y el envío de mensajes para continuar.';return}
 let config
-try{config=readConfig($('gemText').value)}catch(e){out.textContent=e.message;return}
-button.disabled=true;out.textContent='Probando con un mensaje de ejemplo…'
+try{config=readConfig($('gemText').value,$('gemSite').value)}catch(e){out.textContent=e.message;return}
+button.disabled=true;out.textContent='Verificando App Check y probando Gemini…'
 try{
 let reply=await generate(config,buildPrompt(['Almorcé tres empanadas de carne de 52 g cada una'],today()))
 if(!out.isConnected||!$('d').open)return
@@ -597,7 +598,7 @@ if(sample.parts.length!==1||amount(sample.parts[0])!==156||sample.meal!==1)throw
 localStorage.setItem(gemKey,JSON.stringify(config));gemConfig=config;routerKey='';openChat()
 chatLine('Gemini respondió correctamente. La prueba de 156 g no se guardó en tu diario.')
 }catch(e){out.textContent=gemFailure(e);button.disabled=false}}
-function disableGem(){localStorage.removeItem(gemKey);gemConfig=null;requestChat?.abort();openChat()}
+function disableGem(){localStorage.removeItem(gemKey);gemConfig=null;requestChat?.abort();resetGem().catch(()=>{});openChat()}
 Object.assign(window,{setupGem,disableGem})
 function fromGem(data){
 if(!Array.isArray(data?.items)||!data.items.length||data.items.length>15)throw Error()

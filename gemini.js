@@ -1,7 +1,8 @@
-import { initializeApp, getApps } from 'firebase/app'
+import { initializeApp, deleteApp } from 'firebase/app'
+import { initializeAppCheck, ReCaptchaEnterpriseProvider, getToken } from 'firebase/app-check'
 import { getAI, getGenerativeModel, GoogleAIBackend } from 'firebase/ai'
 
-export function readConfig(text){
+export function readConfig(text,siteKey){
   const config={}
   for (const key of ['apiKey','projectId','appId']){
     const m=text.match(new RegExp('["\\x27]?\\b'+key+'["\\x27]?\\s*:\\s*["\\x27]([\\w:-]+)["\\x27]'))
@@ -9,16 +10,44 @@ export function readConfig(text){
     config[key]=m[1]
   }
   if(!/^1:\d+:web:[a-z0-9]+$/i.test(config.appId)||!/^AIza[\w-]{30,}$/.test(config.apiKey)||!/^[a-z][a-z0-9-]+$/.test(config.projectId))throw Error('Revisá el bloque de configuración de Firebase para Web.')
+  config.siteKey=(siteKey??text.match(/["']?siteKey["']?\s*:\s*["']([\w-]+)["']/)?.[1]??'').trim()
+  if(!/^[\w-]{30,100}$/.test(config.siteKey))throw Error('Pegá la clave de sitio pública de reCAPTCHA Enterprise (Fraud Defense).')
   return config
 }
-export async function generate(config,prompt){
-  const app=getApps().find(a=>a.options.appId===config.appId&&a.options.apiKey===config.apiKey)||initializeApp(config,'mesa-'+crypto.randomUUID())
-  const client=getAI(app,{backend:new GoogleAIBackend()})
-  const model=getGenerativeModel(client,{model:'gemini-3.5-flash-lite',generationConfig:{responseMimeType:'application/json',temperature:0.1,maxOutputTokens:4096}})
-  let timeout
+// App Check is required for new Firebase AI Logic projects. Get a valid
+// attestation before sending any food text; reuse the SDK's cached token.
+let session
+export async function resetGem(){
+  const old=session
+  session=null
+  if(old)await deleteApp(old.app)
+  if(old)document.getElementById('fire_app_check_'+old.name)?.remove()
+}
+async function connect(config){
+  const id=JSON.stringify(config)
+  if(session?.id===id)return session
+  await resetGem()
+  const {siteKey,...options}=config
+  const name='mesa-'+config.appId+'-'+siteKey
+  const app=initializeApp(options,name)
   try{
-    const {response}=await Promise.race([model.generateContent(prompt),new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('Tiempo agotado')),35000)})])
-    return JSON.parse(response.text())
+    const check=initializeAppCheck(app,{provider:new ReCaptchaEnterpriseProvider(siteKey),isTokenAutoRefreshEnabled:false})
+    session={id,name,app,check}
+    return session
+  }catch(e){await deleteApp(app);throw e}
+}
+export async function generate(config,prompt){
+  let timeout,expired=false
+  try{
+    return await Promise.race([(async()=>{
+      const {app,check}=await connect(config)
+      await getToken(check)
+      if(expired)throw Error('Tiempo agotado')
+      const client=getAI(app,{backend:new GoogleAIBackend()})
+      const model=getGenerativeModel(client,{model:'gemini-3.5-flash-lite',generationConfig:{responseMimeType:'application/json',temperature:0.1,maxOutputTokens:4096}})
+      const {response}=await model.generateContent(prompt)
+      return JSON.parse(response.text())
+    })(),new Promise((_,reject)=>{timeout=setTimeout(()=>{expired=true;reject(Error('Tiempo agotado al verificar App Check o consultar Gemini'))},60000)})])
   }finally{clearTimeout(timeout)}
 }
 export function buildPrompt(messages,today){

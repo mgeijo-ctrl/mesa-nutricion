@@ -32,7 +32,7 @@ Para probar el chat instalá jsdom en el entorno de pruebas y ejecutá node test
 
 ## Gemini con Firebase AI Logic
 
-En el chat, elegí Conectar Gemini gratis. Usá únicamente un proyecto Firebase Spark sin facturación vinculada. Activá Gemini Developer API desde AI Logic y registrá una app web. Pegá firebaseConfig directamente en el panel de Mesa. No uses una clave de Gemini ni subas credenciales a GitHub. La prueba de conexión consume una solicitud y no crea entradas en el diario.
+En el chat, elegí Conectar Gemini gratis. Usá únicamente un proyecto Firebase Spark sin facturación vinculada. Activá Gemini Developer API desde AI Logic y registrá una app web. Registrá la app web en Seguridad → App Check con Fraud Defense (reCAPTCHA Enterprise), usando una clave de sitio web basada en puntuación y autorizada para el dominio de GitHub Pages. Pegá firebaseConfig y esa clave de sitio pública directamente en el panel de Mesa. App Check obtiene una verificación antes de cada consulta y reutiliza el token mientras sigue vigente; no hay que desactivar el cumplimiento obligatorio. No uses una clave de Gemini ni subas credenciales a GitHub. La prueba de conexión consume una solicitud y no crea entradas en el diario.
 
 Cuando está conectado, Gemini 3.5 Flash-Lite recibe los mensajes de comida y las aclaraciones para interpretar porciones, alimentos y etiquetas. No se adjunta el historial del diario. Las respuestas se validan en el navegador. Si falta una referencia local se puede aceptar o descartar la estimación del modelo. Si falla Google se ofrece el modo local sin saltar a otro proveedor. Desconectar quita la configuración del navegador. La gratuidad depende del plan Spark y de los límites de Google. No vincules una cuenta de facturación.
 
